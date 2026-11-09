@@ -1,0 +1,127 @@
+
+-- DevQuiz Database
+-- WPT Mini Project
+
+CREATE DATABASE DEVQUIZ;
+USE DEVQUIZ;
+
+
+-- 1. Users table
+
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    role ENUM('admin', 'student') DEFAULT 'student'
+);
+
+
+-- 2. Quizzes table
+
+CREATE TABLE quizzes (
+    quizId INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(100) NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    description VARCHAR(255),
+    createdBy INT,
+    FOREIGN KEY (createdBy) REFERENCES users(id)
+    ON DELETE SET NULL
+);
+
+
+-- 3. Questions table
+
+CREATE TABLE questions (
+    queId INT AUTO_INCREMENT PRIMARY KEY,
+    quizId INT NOT NULL,
+    que TEXT NOT NULL,
+    opt1 TEXT NOT NULL,
+    opt2 TEXT NOT NULL,
+    opt3 TEXT,
+    opt4 TEXT,
+    correctAns TEXT NOT NULL,
+    FOREIGN KEY (quizId) REFERENCES quizzes(quizId)
+    ON DELETE CASCADE
+);
+
+
+-- 4. Results table
+
+CREATE TABLE results (
+    resultId INT AUTO_INCREMENT PRIMARY KEY,
+    id INT NOT NULL,
+    quizId INT NOT NULL,
+    score INT NOT NULL,
+    total_questions INT NOT NULL,
+    date DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id) REFERENCES users(id)
+    ON DELETE CASCADE,
+    FOREIGN KEY (quizId) REFERENCES quizzes(quizId)
+    ON DELETE CASCADE
+);
+
+
+-- 5. Flashcards table
+
+CREATE TABLE flashcards (
+    flashcardId INT AUTO_INCREMENT PRIMARY KEY,
+    category VARCHAR(50) NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    createdBy INT,
+    FOREIGN KEY (createdBy) REFERENCES users(id)
+    ON DELETE SET NULL
+);
+
+
+-- Sample quizzes
+
+INSERT INTO quizzes (title, category, description)
+VALUES
+('JavaScript Basics', 'JavaScript', 'Basic JavaScript practice quiz'),
+('Python Basics', 'Python', 'Basic Python practice quiz');
+
+
+-- Sample question
+
+INSERT INTO questions
+(quizId, que, opt1, opt2, opt3, opt4, correctAns)
+VALUES
+(1, 'What is JavaScript?',
+ 'Programming language',
+ 'Operating system',
+ 'Database',
+ 'Browser',
+ 'Programming language');
+
+
+-- Sample flashcards
+
+INSERT INTO flashcards (category, question, answer)
+VALUES
+('JavaScript', 'What is JavaScript?',
+ 'JavaScript is a programming language.'),
+('HTML', 'What is HTML?',
+ 'HTML is used to create the structure of web pages.');
+
+
+-- Some queries used in our project
+
+SELECT * FROM users;
+
+SELECT * FROM quizzes;
+
+SELECT * FROM questions;
+
+SELECT * FROM flashcards;
+
+SELECT * FROM results;
+
+-- Get questions of one quiz
+SELECT * FROM questions WHERE quizId = 1;
+
+-- Count questions in each quiz
+SELECT quizId, COUNT(*) AS total
+FROM questions
+GROUP BY quizId;
