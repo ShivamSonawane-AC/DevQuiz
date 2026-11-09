@@ -1,39 +1,25 @@
 
 import jwt from "jsonwebtoken";
 
-// Verify JWT token
 export function verifyToken(req, res, next) {
-    try {
-        const authHeader = req.headers.authorization;
+  try {
+    const token = req.headers.authorization?.split(" ")[1];
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({
-                message: "Access denied. Token required."
-            });
-        }
-
-        const token = authHeader.split(" ")[1];
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-        req.user = decoded;
-
-        next();
-
-    } catch (error) {
-        return res.status(401).json({
-            message: "Invalid or expired token"
-        });
+    if (!token) {
+      return res.status(401).json({ message: "Token required" });
     }
+
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ message: "Invalid token" });
+  }
 }
 
-// Check admin role
 export function verifyAdmin(req, res, next) {
-    if (req.user.role !== "admin") {
-        return res.status(403).json({
-            message: "Access denied. Admin only."
-        });
-    }
+  if (req.user.role !== "admin") {
+    return res.status(403).json({ message: "Admin access only" });
+  }
 
-    next();
+  next();
 }

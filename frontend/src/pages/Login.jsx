@@ -6,155 +6,93 @@ import API from "../api";
 function Login() {
   const navigate = useNavigate();
 
-  const [loginRole, setLoginRole] = useState("student");
+  const [role, setRole] = useState("student");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [error, setError] = useState("");
 
-  const handleLogin = async (e) => {
+  async function handleLogin(e) {
     e.preventDefault();
-    setErrorMessage("");
+    setError("");
 
     try {
-      const response = await API.post("/auth/login", {
-        email,
-        password
-      });
+      const res = await API.post("/auth/login", { email, password });
 
-      if (response.data.role !== loginRole) {
-        setErrorMessage(
-          `This account is not registered as ${loginRole}. Please select the correct login option.`
-        );
+      if (res.data.role !== role) {
+        setError("Please select the correct login type.");
         return;
       }
 
-      localStorage.setItem("userToken", response.data.token);
-      localStorage.setItem("userName", response.data.name);
-      localStorage.setItem("userRole", response.data.role);
+      localStorage.setItem("userToken", res.data.token);
+      localStorage.setItem("userName", res.data.name);
+      localStorage.setItem("userRole", res.data.role);
 
       window.dispatchEvent(new Event("authChanged"));
-
-      if (response.data.role === "admin") {
-        navigate("/admin");
-      } else {
-        navigate("/dashboard");
-      }
-
-    } catch (error) {
-      setErrorMessage(
-        error.response?.data?.message || "Unable to login!"
-      );
+      navigate(role === "admin" ? "/admin" : "/dashboard");
+    } catch (err) {
+      setError(err.response?.data?.message || "Unable to login!");
     }
+  }
+
+  const inputStyle = {
+    width: "100%",
+    boxSizing: "border-box",
+    margin: 0
   };
 
   return (
     <div style={{ maxWidth: "450px", margin: "80px auto", padding: "0 30px" }}>
-      <div style={{ marginBottom: "30px", textAlign: "center" }}>
-        <h1 style={{ fontSize: "36px" }}>Sign In</h1>
-        <p style={{ color: "var(--text-muted)" }}>
-          Select your login type to continue
-        </p>
-      </div>
+      <h1 style={{ textAlign: "center" }}>Sign In</h1>
+      <p style={{ textAlign: "center" }}>Select your login type</p>
 
-      <div style={{
-        display: "flex",
-        gap: "12px",
-        marginBottom: "25px"
-      }}>
-        <button
-          type="button"
-          className={loginRole === "student" ? "term-btn-solid" : "term-btn-outline"}
-          onClick={() => {
-            setLoginRole("student");
-            setErrorMessage("");
-          }}
-          style={{ flex: 1, padding: "12px" }}
-        >
-          Student Login
+      <div style={{ display: "flex", gap: "12px", marginBottom: "25px" }}>
+        <button type="button" className={role === "student" ? "term-btn-solid" : "term-btn-outline"}
+          onClick={() => { setRole("student"); setError(""); }}>
+          Student
         </button>
 
-        <button
-          type="button"
-          className={loginRole === "admin" ? "term-btn-solid" : "term-btn-outline"}
-          onClick={() => {
-            setLoginRole("admin");
-            setErrorMessage("");
-          }}
-          style={{ flex: 1, padding: "12px" }}
-        >
-          Admin Login
+        <button type="button" className={role === "admin" ? "term-btn-solid" : "term-btn-outline"}
+          onClick={() => { setRole("admin"); setError(""); }}>
+          Admin
         </button>
       </div>
 
       <div className="term-box">
-        <h2 style={{ marginBottom: "20px", textAlign: "center" }}>
-          {loginRole === "admin" ? "Admin Sign In" : "Student Sign In"}
-        </h2>
+        <h2>{role === "admin" ? "Admin Login" : "Student Login"}</h2>
 
-        {errorMessage && (
-          <div style={{
-            backgroundColor: "rgba(239, 68, 68, 0.1)",
-            color: "#ef4444",
-            padding: "10px",
-            borderRadius: "6px",
-            marginBottom: "20px",
-            fontSize: "14px"
-          }}>
-            {errorMessage}
-          </div>
-        )}
+        {error && <p style={{ color: "red" }}>{error}</p>}
 
-        <form onSubmit={handleLogin} style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "20px"
-        }}>
-          <div>
-            <label>Email Address</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
-              style={{ width: "100%" }}
-              required
-            />
-          </div>
+        <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <label>Email</label>
+          <input
+            style={inputStyle}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Enter email"
+            required
+          />
 
-          <div>
-            <label>Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
-              style={{ width: "100%" }}
-              required
-            />
-          </div>
+          <label>Password</label>
+          <input
+            style={inputStyle}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter password"
+            required
+          />
 
-          <button
-            type="submit"
-            className="term-btn-solid"
-            style={{ padding: "14px", marginTop: "10px" }}
-          >
-            {loginRole === "admin" ? "Login as Admin" : "Login as Student"}
+          <button type="submit" className="term-btn-solid">
+            Login
           </button>
         </form>
       </div>
 
-      {loginRole === "student" && (
-        <div style={{ textAlign: "center", marginTop: "24px" }}>
-          <p style={{ fontSize: "14px" }}>
-            Don't have an account?{" "}
-            <Link to="/register" style={{
-              color: "var(--primary-blue)",
-              textDecoration: "none"
-            }}>
-              Register here
-            </Link>
-          </p>
-        </div>
+      {role === "student" && (
+        <p style={{ textAlign: "center", marginTop: "24px" }}>
+          Don't have an account? <Link to="/register">Register here</Link>
+        </p>
       )}
     </div>
   );

@@ -1,126 +1,67 @@
 
-import {
-    addQuiz,
-    getAllQuizzes,
-    updateQuiz,
-    deleteQuiz
-} from "../models/quizModel.js";
+import { addQuiz, getAllQuizzes, updateQuiz, deleteQuiz } from "../models/quizModel.js";
 
-// Create quiz
 export async function createQuiz(req, res) {
-    try {
-        const { title, category, description } = req.body;
+  const { title, category, description } = req.body;
 
-        if (!title || !category) {
-            return res.status(400).json({
-                message: "Title and category tera bhoot dalega"
-            });
-        }
+  if (!title || !category) {
+    return res.status(400).json({ message: "Title and category are required" });
+  }
 
-        await addQuiz(
-            title,
-            category,
-            description ?? null,
-            req.user.id
-        );
-
-        return res.status(201).json({
-            message: "Done donadone done"
-        });
-
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            message: "Nhi banana ja!"
-        });
-    }
+  try {
+    await addQuiz(title, category, description || null, req.user.id);
+    res.status(201).json({ message: "Quiz added successfully" });
+  } catch {
+    res.status(500).json({ message: "Unable to add quiz" });
+  }
 }
 
-// Get all quizzes
 export async function fetchAllQuizzes(req, res) {
-    try {
-        const quizzes = await getAllQuizzes();
-
-        return res.status(200).json(quizzes);
-
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            message: "Unable to fetch quizzes"
-        });
-    }
+  try {
+    const quizzes = await getAllQuizzes();
+    res.json(quizzes);
+  } catch {
+    res.status(500).json({ message: "Unable to fetch quizzes" });
+  }
 }
 
-// Update quiz
 export async function editQuiz(req, res) {
-    try {
-        const quizId = Number(req.params.quizId);
-        const { title, category, description } = req.body;
+  const id = Number(req.params.quizId);
+  const { title, category, description } = req.body;
 
-        if (!Number.isInteger(quizId) || quizId <= 0) {
-            return res.status(400).json({
-                message: "Invalid quiz ID"
-            });
-        }
+  if (!id || !title || !category) {
+    return res.status(400).json({ message: "Invalid quiz details" });
+  }
 
-        if (!title || !category) {
-            return res.status(400).json({
-                message: "Please provide title and category"
-            });
-        }
+  try {
+    const result = await updateQuiz(id, title, category, description || null);
 
-        const result = await updateQuiz(
-            quizId,
-            title,
-            category,
-            description ?? null
-        );
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Quiz not found"
-            });
-        }
-
-        return res.status(200).json({
-            message: "Quiz updated successfully"
-        });
-
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            message: "Unable to update quiz"
-        });
+    if (!result.affectedRows) {
+      return res.status(404).json({ message: "Quiz not found" });
     }
+
+    res.json({ message: "Quiz updated successfully" });
+  } catch {
+    res.status(500).json({ message: "Unable to update quiz" });
+  }
 }
 
-// Delete quiz
 export async function removeQuiz(req, res) {
-    try {
-        const quizId = Number(req.params.quizId);
+  const id = Number(req.params.quizId);
 
-        if (!Number.isInteger(quizId) || quizId <= 0) {
-            return res.status(400).json({
-                message: "Invalid quiz ID"
-            });
-        }
+  if (!id) {
+    return res.status(400).json({ message: "Invalid quiz ID" });
+  }
 
-        const result = await deleteQuiz(quizId);
+  try {
+    const result = await deleteQuiz(id);
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Quiz not found"
-            });
-        }
-
-        return res.status(200).json({
-            message: "Quiz deleted successfully"
-        });
-
-    } catch (error) {
-        console.log(error);
-        return res.status(500).json({
-            message: "Unable to delete quiz"
-        });
+    if (!result.affectedRows) {
+      return res.status(404).json({ message: "Quiz not found" });
     }
+
+    res.json({ message: "Quiz deleted successfully" });
+  } catch {
+    res.status(500).json({ message: "Unable to delete quiz" });
+  }
 }

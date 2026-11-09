@@ -5,195 +5,118 @@ import API from "../api";
 
 function QuizPage() {
   const { categoryId } = useParams();
-
   const [quiz, setQuiz] = useState(null);
   const [questions, setQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState({});
-  const [isSubmitted, setIsSubmitted] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadQuiz = async () => {
+    async function loadQuiz() {
       try {
-        setLoading(true);
-        setError("");
-
-        const response = await API.get("/auth/quiz");
-
-        const foundQuiz = response.data.find(
-          (item) =>
-            item.category.toLowerCase() === categoryId.toLowerCase() ||
-            item.title.toLowerCase() === categoryId.toLowerCase()
+        const res = await API.get("/auth/quiz");
+        const found = res.data.find(q =>
+          q.category.toLowerCase() === categoryId.toLowerCase() ||
+          q.title.toLowerCase() === categoryId.toLowerCase()
         );
 
-        if (!foundQuiz) {
-          setError("Quiz not found. Please ask the admin to add this quiz.");
+        if (!found) {
+          setError("Quiz not found!");
           return;
         }
 
-        setQuiz(foundQuiz);
+        setQuiz(found);
+        const data = await API.get(`/auth/ques/${found.quizId}`);
 
-        const questionResponse = await API.get(
-          `/auth/ques/${foundQuiz.quizId}`
-        );
-
-        if (questionResponse.data.length === 0) {
-          setError("No questions available in this quiz yet.");
+        if (!data.data.length) {
+          setError("No questions available!");
           return;
         }
 
-        setQuestions(questionResponse.data);
-      } catch (error) {
-        setError(
-          error.response?.data?.message || "Unable to load quiz!"
-        );
+        setQuestions(data.data);
+      } catch (err) {
+        setError(err.response?.data?.message || "Unable to load quiz!");
       } finally {
         setLoading(false);
       }
-    };
+    }
 
     loadQuiz();
   }, [categoryId]);
 
-  const handleSelectOption = (option) => {
-    setAnswers({
-      ...answers,
-      [questions[currentIndex].queId]: option
-    });
-  };
+  function selectAnswer(option) {
+    setAnswers({ ...answers, [questions[index].queId]: option });
+  }
 
-  const handleSubmit = async () => {
+  async function submitQuiz() {
+    const missing = questions.findIndex(q => !answers[q.queId]);
+
+    if (missing !== -1) {
+      setIndex(missing);
+      alert("Please answer all questions!");
+      return;
+    }
+
     try {
-      const answerList = questions.map((question) => ({
-        queId: question.queId,
-        answer: answers[question.queId] || ""
+      const answerList = questions.map(q => ({
+        queId: q.queId,
+        answer: answers[q.queId]
       }));
 
-      const response = await API.post("/auth/result/add", {
+      const res = await API.post("/auth/result/add", {
         quizId: quiz.quizId,
         answers: answerList
       });
 
-      setResult(response.data);
-      setIsSubmitted(true);
-    } catch (error) {
-      setError(
-        error.response?.data?.message || "Unable to submit quiz!"
-      );
+      setResult(res.data);
+    } catch (err) {
+      alert(err.response?.data?.message || "Unable to submit quiz!");
     }
-  };
-
-  if (loading) {
-    return <p style={{ textAlign: "center", margin: "80px" }}>Loading quiz...</p>;
   }
 
-  if (error) {
-    return (
-      <div style={{ maxWidth: "600px", margin: "80px auto", padding: "0 30px" }}>
-        <div className="term-box">
-          <h2>{error}</h2>
-          <Link to="/dashboard" className="term-btn-outline">
-            Return to Dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <p>Loading quiz...</p>;
 
-  if (isSubmitted) {
-    return (
-      <div style={{ maxWidth: "600px", margin: "80px auto", padding: "0 30px", textAlign: "center" }}>
-        <div className="term-box">
-          <h1 style={{ marginBottom: "10px", fontSize: "32px" }}>
-            Assessment Complete
-          </h1>
+  if (error) return (
+    <div className="term-box">
+      <h2>{error}</h2>
+      <Link to="/dashboard">Return to Dashboard</Link>
+    </div>
+  );
 
-          <p style={{ marginBottom: "30px", color: "var(--text-muted)" }}>
-            Subject: {quiz.category.toUpperCase()}
-          </p>
+  if (result) return (
+    <div className="term-box" style={{ maxWidth: "600px", margin: "80px auto", textAlign: "center" }}>
+      <h1>Assessment Complete</h1>
+      <p>Subject: {quiz.category}</p>
+      <h2>Score: {result.score} / {result.total_questions}</h2>
+      <Link to="/dashboard">Return to Dashboard</Link>
+    </div>
+  );
 
-          <div style={{ fontSize: "48px", fontWeight: "700", color: "var(--primary-blue)", marginBottom: "40px" }}>
-            Score: {result.score} / {result.total_questions}
-          </div>
-
-          <Link to="/dashboard" className="term-btn-outline" style={{ display: "inline-block", width: "100%" }}>
-            Return to Dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const currentQ = questions[currentIndex];
+  const currentQ = questions[index];
 
   return (
-    <div style={{ maxWidth: "800px", margin: "40px auto 80px", padding: "0 30px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "30px" }}>
-        <h1 style={{ fontSize: "28px", margin: 0 }}>
-          {quiz.category.toUpperCase()} Module
-        </h1>
+    <div style={{ maxWidth: "800px", margin: "40px auto", padding: "0 30px" }}>
+      <h1>{quiz.category} Quiz</h1>
+      <p>Question {index + 1} of {questions.length}</p>
 
-        <div className="badge-pill">
-          Question {currentIndex + 1} of {questions.length}
-        </div>
+      <div className="term-box">
+        <h2>{index + 1}. {currentQ.que}</h2>
+        {[currentQ.opt1, currentQ.opt2, currentQ.opt3, currentQ.opt4].filter(Boolean).map((option, i) => (
+          <button key={i} onClick={() => selectAnswer(option)}
+            className={answers[currentQ.queId] === option ? "term-btn-solid" : "term-btn-outline"}
+            style={{ display: "block", width: "100%", marginBottom: "12px", textAlign: "left" }}>
+            {answers[currentQ.queId] === option ? "✓ " : ""}{option}
+          </button>
+        ))}
       </div>
 
-      <div className="term-box" style={{ marginBottom: "30px" }}>
-        <h2 style={{ fontSize: "20px", marginBottom: "24px", color: "var(--text-main)", fontWeight: "600" }}>
-          {currentIndex + 1}. {currentQ.que}
-        </h2>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {[currentQ.opt1, currentQ.opt2, currentQ.opt3, currentQ.opt4]
-            .filter(Boolean)
-            .map((option, index) => {
-              const isSelected = answers[currentQ.queId] === option;
-
-              return (
-                <button
-                  key={index}
-                  onClick={() => handleSelectOption(option)}
-                  className={isSelected ? "term-btn-solid" : "term-btn-outline"}
-                  style={{ textAlign: "left", width: "100%", padding: "14px 20px" }}
-                >
-                  {option}
-                </button>
-              );
-            })}
-        </div>
-      </div>
-
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <button
-          onClick={() => setCurrentIndex(currentIndex - 1)}
-          disabled={currentIndex === 0}
-          className="term-btn-outline"
-          style={{ opacity: currentIndex === 0 ? 0.5 : 1, width: "120px" }}
-        >
-          Previous
-        </button>
-
-        {currentIndex === questions.length - 1 ? (
-          <button
-            onClick={handleSubmit}
-            disabled={!answers[currentQ.queId]}
-            className="term-btn-solid"
-            style={{ width: "200px" }}
-          >
-            Submit Assessment
-          </button>
-        ) : (
-          <button
-            onClick={() => setCurrentIndex(currentIndex + 1)}
-            className="term-btn-solid"
-            style={{ width: "120px" }}
-          >
-            Next
-          </button>
-        )}
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: "20px" }}>
+        <button className="term-btn-outline" disabled={index === 0} onClick={() => setIndex(index - 1)}>Previous</button>
+        {index === questions.length - 1
+          ? <button className="term-btn-solid" onClick={submitQuiz}>Submit Quiz</button>
+          : <button className="term-btn-solid" onClick={() => setIndex(index + 1)}>Next</button>}
       </div>
     </div>
   );

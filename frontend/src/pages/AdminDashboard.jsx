@@ -3,454 +3,176 @@ import { useState, useEffect } from "react";
 import API from "../api";
 
 function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState("users");
-  const [users, setUsers] = useState([]);
+  const [tab, setTab] = useState("users");
+  const [data, setData] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
-  const [questions, setQuestions] = useState([]);
-  const [flashcards, setFlashcards] = useState([]);
-  const [selectedQuiz, setSelectedQuiz] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [quizId, setQuizId] = useState("");
+  const [refresh, setRefresh] = useState(0);
 
-  const storedName = localStorage.getItem("userName") || "Admin";
+  const fields = {
+    users: ["name", "email", "role"],
+    quizzes: ["title", "category", "description"],
+    questions: ["que", "options", "correctAns"],
+    flashcards: ["category", "question", "answer"]
+  };
 
-  const tabs = [
-    { id: "users", label: "Users" },
-    { id: "quizzes", label: "Quizzes" },
-    { id: "questions", label: "Questions" },
-    { id: "flashcards", label: "Flashcards" }
-  ];
+  const labels = {
+    name: "Name", email: "Email", role: "Role",
+    title: "Title", category: "Category", description: "Description",
+    que: "Question", options: "Options", correctAns: "Answer",
+    question: "Question", answer: "Answer"
+  };
 
-  // Load quizzes for the question selection
   useEffect(() => {
-    const loadQuizzes = async () => {
-      try {
-        const response = await API.get("/auth/quiz");
-        setQuizzes(response.data);
-
-        if (response.data.length > 0 && !selectedQuiz) {
-          setSelectedQuiz(String(response.data[0].quizId));
-        }
-      } catch (error) {
-        console.log(error);
-      }
-    };
-
-    loadQuizzes();
+    API.get("/auth/quiz").then(res => {
+      setQuizzes(res.data);
+      if (res.data.length) setQuizId(String(res.data[0].quizId));
+    }).catch(() => {});
   }, []);
 
-  // Load data according to selected tab
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      setError("");
+    if (tab === "questions" && !quizId) return;
 
-      try {
-        if (activeTab === "users") {
-          const response = await API.get("/auth/users");
-          setUsers(response.data);
-        }
+    const url = tab === "users" ? "/auth/users" :
+      tab === "quizzes" ? "/auth/quiz" :
+      tab === "questions" ? `/auth/admin/ques/${quizId}` : "/auth/flashcard";
 
-        if (activeTab === "quizzes") {
-          const response = await API.get("/auth/quiz");
-          setQuizzes(response.data);
-        }
+    API.get(url).then(res => setData(res.data))
+      .catch(() => alert("Unable to load data!"));
+  }, [tab, quizId, refresh]);
 
-        if (activeTab === "questions" && selectedQuiz) {
-          const response = await API.get(
-            `/auth/admin/ques/${selectedQuiz}`
-          );
-          setQuestions(response.data);
-        }
+  async function create() {
+    let values = {};
 
-        if (activeTab === "flashcards") {
-          const response = await API.get("/auth/flashcard");
-          setFlashcards(response.data);
-        }
-      } catch (error) {
-        setError(
-          error.response?.data?.message || "Unable to load records!"
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (tab === "quizzes") {
+      values = {
+        title: prompt("Title:"),
+        category: prompt("Category:"),
+        description: prompt("Description:") || ""
+      };
+    } else if (tab === "questions") {
+      values.quizId = Number(quizId);
+      values.que = prompt("Question:");
+      for (let i = 1; i <= 4; i++) values["opt" + i] = prompt("Option " + i + ":");
+      values.correctAns = prompt("Correct answer:");
+    } else {
+      values.category = prompt("Category:");
+      values.question = prompt("Question:");
+      values.answer = prompt("Answer:");
+    }
 
-    loadData();
-  }, [activeTab, selectedQuiz, refreshKey]);
+    if (Object.values(values).some(v => v === null || v === "")) return;
 
-  // Add quiz
-  const addQuiz = async () => {
-    const title = prompt("Enter quiz title:");
-    if (!title) return;
-
-    const category = prompt("Enter quiz category:");
-    if (!category) return;
-
-    const description = prompt("Enter quiz description:") || "";
+    const url = tab === "quizzes" ? "quiz" : tab === "questions" ? "ques" : "flashcard";
 
     try {
-      await API.post("/auth/quiz/add", {
-        title,
-        category,
-        description
-      });
-
-      alert("Quiz added successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to add quiz!");
+      await API.post(`/auth/${url}/add`, values);
+      alert("Added successfully!");
+      setRefresh(refresh + 1);
+    } catch {
+      alert("Unable to add!");
     }
-  };
+  }
 
-  // Edit quiz
-  const editQuiz = async (quiz) => {
-    const title = prompt("Enter new quiz title:", quiz.title);
-    if (!title) return;
+  async function edit(item) {
+    let values = {};
 
-    const category = prompt("Enter new category:", quiz.category);
-    if (!category) return;
+    if (tab === "quizzes") {
+      values.title = prompt("Title:", item.title);
+      values.category = prompt("Category:", item.category);
+      values.description = prompt("Description:", item.description);
+    } else {
+      values.que = prompt("Question:", item.que);
+      for (let i = 1; i <= 4; i++) values["opt" + i] = prompt("Option " + i + ":", item["opt" + i]);
+      values.correctAns = prompt("Correct answer:", item.correctAns);
+    }
 
-    const description = prompt(
-      "Enter new description:",
-      quiz.description || ""
-    );
+    if (Object.values(values).some(v => v === null || v === "")) return;
 
-    if (description === null) return;
+    const url = tab === "quizzes" ? "quiz" : "ques";
+    const id = tab === "quizzes" ? item.quizId : item.queId;
 
     try {
-      await API.put(`/auth/quiz/${quiz.quizId}`, {
-        title,
-        category,
-        description
-      });
-
-      alert("Quiz updated successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to update quiz!");
+      await API.put(`/auth/${url}/${id}`, values);
+      alert("Updated!");
+      setRefresh(refresh + 1);
+    } catch {
+      alert("Unable to update!");
     }
-  };
+  }
 
-  // Delete quiz
-  const deleteQuiz = async (quizId) => {
-    if (!confirm("Are you sure you want to delete this quiz?")) return;
+  async function remove(item) {
+    if (!confirm("Are you sure you want to delete?")) return;
+
+    const url = tab === "quizzes" ? "quiz" : tab === "questions" ? "ques" : "flashcard";
+    const id = tab === "quizzes" ? item.quizId : tab === "questions" ? item.queId : item.flashcardId;
 
     try {
-      await API.delete(`/auth/quiz/${quizId}`);
-
-      alert("Quiz deleted successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to delete quiz!");
+      await API.delete(`/auth/${url}/${id}`);
+      alert("Deleted!");
+      setRefresh(refresh + 1);
+    } catch {
+      alert("Unable to delete!");
     }
-  };
-
-  // Add question
-  const addQuestion = async () => {
-    if (!selectedQuiz) {
-      alert("Please select a quiz first!");
-      return;
-    }
-
-    const que = prompt("Enter question:");
-    if (!que) return;
-
-    const opt1 = prompt("Enter option 1:");
-    if (!opt1) return;
-
-    const opt2 = prompt("Enter option 2:");
-    if (!opt2) return;
-
-    const opt3 = prompt("Enter option 3:") || "";
-    const opt4 = prompt("Enter option 4:") || "";
-
-    const correctAns = prompt("Enter the correct answer:");
-    if (!correctAns) return;
-
-    try {
-      await API.post("/auth/ques/add", {
-        quizId: Number(selectedQuiz),
-        que,
-        opt1,
-        opt2,
-        opt3,
-        opt4,
-        correctAns
-      });
-
-      alert("Question added successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to add question!");
-    }
-  };
-
-  // Edit question
-  const editQuestion = async (question) => {
-    const que = prompt("Enter question:", question.que);
-    if (!que) return;
-
-    const opt1 = prompt("Enter option 1:", question.opt1);
-    if (!opt1) return;
-
-    const opt2 = prompt("Enter option 2:", question.opt2);
-    if (!opt2) return;
-
-    const opt3 = prompt("Enter option 3:", question.opt3 || "");
-    if (opt3 === null) return;
-
-    const opt4 = prompt("Enter option 4:", question.opt4 || "");
-    if (opt4 === null) return;
-
-    const correctAns = prompt(
-      "Enter correct answer:",
-      question.correctAns
-    );
-    if (!correctAns) return;
-
-    try {
-      await API.put(`/auth/ques/${question.queId}`, {
-        que,
-        opt1,
-        opt2,
-        opt3,
-        opt4,
-        correctAns
-      });
-
-      alert("Question updated successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to update question!");
-    }
-  };
-
-  // Delete question
-  const deleteQuestion = async (queId) => {
-    if (!confirm("Are you sure you want to delete this question?")) return;
-
-    try {
-      await API.delete(`/auth/ques/${queId}`);
-
-      alert("Question deleted successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to delete question!");
-    }
-  };
-
-  // Add flashcard
-  const addFlashcard = async () => {
-    const category = prompt("Enter flashcard category:");
-    if (!category) return;
-
-    const question = prompt("Enter flashcard question:");
-    if (!question) return;
-
-    const answer = prompt("Enter flashcard answer:");
-    if (!answer) return;
-
-    try {
-      await API.post("/auth/flashcard/add", {
-        category,
-        question,
-        answer
-      });
-
-      alert("Flashcard added successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to add flashcard!");
-    }
-  };
-
-  // Delete flashcard
-  const deleteFlashcard = async (flashcardId) => {
-    if (!confirm("Are you sure you want to delete this flashcard?")) return;
-
-    try {
-      await API.delete(`/auth/flashcard/${flashcardId}`);
-
-      alert("Flashcard deleted successfully!");
-      setRefreshKey(refreshKey + 1);
-    } catch (error) {
-      alert(error.response?.data?.message || "Unable to delete flashcard!");
-    }
-  };
-
-  const handleCreate = () => {
-    if (activeTab === "quizzes") addQuiz();
-    if (activeTab === "questions") addQuestion();
-    if (activeTab === "flashcards") addFlashcard();
-  };
+  }
 
   return (
-    <div style={{ maxWidth: "1200px", margin: "40px auto 80px", padding: "0 30px" }}>
+    <div style={{ maxWidth: "1200px", margin: "40px auto", padding: "0 30px" }}>
+      <h1>Welcome, {localStorage.getItem("userName")}</h1>
+      <p>Admin Control Panel</p>
 
-      <div style={{ marginBottom: "40px" }}>
-        <h1 style={{ fontSize: "32px", margin: "0 0 8px 0" }}>
-          Welcome, {storedName}
-        </h1>
-        <p style={{ margin: 0 }}>
-          Admin Control Panel. Select a category below to manage records.
-        </p>
-      </div>
+      {Object.keys(fields).map(t => (
+        <button key={t} onClick={() => setTab(t)}
+          className={tab === t ? "term-btn-solid" : "term-btn-outline"}>{t}</button>
+      ))}
 
-      <div style={{ display: "flex", gap: "12px", marginBottom: "24px", flexWrap: "wrap" }}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={activeTab === tab.id ? "term-btn-solid" : "term-btn-outline"}
-            style={{ padding: "10px 20px" }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <div className="term-box">
+        <h2>{tab} Database</h2>
+        {tab !== "users" && <button className="term-btn-solid" onClick={create}>+ Add New</button>}
 
-      <div className="term-box" style={{ minHeight: "400px" }}>
+        {tab === "questions" && (
+          <select value={quizId} onChange={e => setQuizId(e.target.value)}>
+            {quizzes.map(q => <option key={q.quizId} value={q.quizId}>{q.title}</option>)}
+          </select>
+        )}
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px", flexWrap: "wrap", gap: "12px" }}>
-          <h2 style={{ fontSize: "20px", margin: 0, textTransform: "capitalize", color: "var(--text-main)" }}>
-            {activeTab} Database
-          </h2>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", textAlign: "left" }}>
+            <thead>
+              <tr>
+                <th>ID</th>
+                {fields[tab].map(f => <th key={f}>{labels[f]}</th>)}
+                {tab !== "users" && <th>Actions</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {data.map(item => {
+                const id = tab === "users" ? item.id : tab === "quizzes" ? item.quizId :
+                  tab === "questions" ? item.queId : item.flashcardId;
 
-          {activeTab !== "users" && (
-            <button
-              onClick={handleCreate}
-              className="term-btn-solid"
-              style={{ padding: "8px 16px" }}
-            >
-              + Create New Record
-            </button>
-          )}
+                return (
+                  <tr key={id}>
+                    <td>{id}</td>
+                    {fields[tab].map(f => (
+                      <td key={f}>{f === "options"
+                        ? [item.opt1, item.opt2, item.opt3, item.opt4].filter(Boolean).join(", ")
+                        : item[f]}</td>
+                    ))}
+                    {tab !== "users" && (
+                      <td>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          {tab !== "flashcards" && <button onClick={() => edit(item)}>Edit</button>}
+                          <button onClick={() => remove(item)}>Delete</button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+              {!data.length && <tr><td colSpan={fields[tab].length + (tab === "users" ? 1 : 2)}>No records found.</td></tr>}
+            </tbody>
+          </table>
         </div>
-
-        {activeTab === "questions" && (
-          <div style={{ marginBottom: "20px" }}>
-            <label style={{ marginRight: "12px" }}>Select Quiz:</label>
-            <select
-              value={selectedQuiz}
-              onChange={(e) => setSelectedQuiz(e.target.value)}
-              style={{ padding: "8px", maxWidth: "250px" }}
-            >
-              {quizzes.map((quiz) => (
-                <option key={quiz.quizId} value={quiz.quizId}>
-                  {quiz.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {loading ? (
-          <p style={{ textAlign: "center", padding: "30px" }}>
-            Loading records...
-          </p>
-        ) : error ? (
-          <p style={{ textAlign: "center", padding: "30px", color: "#ef4444" }}>
-            {error}
-          </p>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "14px" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid var(--border-color)", color: "var(--text-main)" }}>
-                  <th style={{ padding: "12px 16px" }}>ID</th>
-                  <th style={{ padding: "12px 16px" }}>
-                    {activeTab === "users" ? "Name" :
-                     activeTab === "questions" ? "Question" :
-                     activeTab === "flashcards" ? "Question" : "Title"}
-                  </th>
-                  <th style={{ padding: "12px 16px" }}>Details</th>
-                  <th style={{ padding: "12px 16px", textAlign: "right" }}>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {activeTab === "users" && users.map((user) => (
-                  <tr key={user.id} style={{ borderBottom: "1px solid var(--border-color)" }}>
-                    <td style={{ padding: "12px 16px" }}>{user.id}</td>
-                    <td style={{ padding: "12px 16px" }}>{user.name}</td>
-                    <td style={{ padding: "12px 16px" }}>
-                      {user.email} ({user.role})
-                    </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                      View only
-                    </td>
-                  </tr>
-                ))}
-
-                {activeTab === "quizzes" && quizzes.map((quiz) => (
-                  <tr key={quiz.quizId} style={{ borderBottom: "1px solid var(--border-color)" }}>
-                    <td style={{ padding: "12px 16px" }}>{quiz.quizId}</td>
-                    <td style={{ padding: "12px 16px" }}>{quiz.title}</td>
-                    <td style={{ padding: "12px 16px" }}>
-                      {quiz.category} - {quiz.description}
-                    </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                      <button onClick={() => editQuiz(quiz)} className="term-btn-outline" style={{ padding: "6px 12px", marginRight: "8px" }}>
-                        Edit
-                      </button>
-                      <button onClick={() => deleteQuiz(quiz.quizId)} className="term-btn-outline" style={{ padding: "6px 12px", color: "#ef4444", borderColor: "#ef4444" }}>
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {activeTab === "questions" && questions.map((question) => (
-                  <tr key={question.queId} style={{ borderBottom: "1px solid var(--border-color)" }}>
-                    <td style={{ padding: "12px 16px" }}>{question.queId}</td>
-                    <td style={{ padding: "12px 16px" }}>{question.que}</td>
-                    <td style={{ padding: "12px 16px" }}>
-                      {question.correctAns}
-                    </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                      <button onClick={() => editQuestion(question)} className="term-btn-outline" style={{ padding: "6px 12px", marginRight: "8px" }}>
-                        Edit
-                      </button>
-                      <button onClick={() => deleteQuestion(question.queId)} className="term-btn-outline" style={{ padding: "6px 12px", color: "#ef4444", borderColor: "#ef4444" }}>
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {activeTab === "flashcards" && flashcards.map((card) => (
-                  <tr key={card.flashcardId} style={{ borderBottom: "1px solid var(--border-color)" }}>
-                    <td style={{ padding: "12px 16px" }}>{card.flashcardId}</td>
-                    <td style={{ padding: "12px 16px" }}>{card.question}</td>
-                    <td style={{ padding: "12px 16px" }}>
-                      {card.category}
-                    </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                      <button onClick={() => deleteFlashcard(card.flashcardId)} className="term-btn-outline" style={{ padding: "6px 12px", color: "#ef4444", borderColor: "#ef4444" }}>
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {(
-                  (activeTab === "users" && users.length === 0) ||
-                  (activeTab === "quizzes" && quizzes.length === 0) ||
-                  (activeTab === "questions" && questions.length === 0) ||
-                  (activeTab === "flashcards" && flashcards.length === 0)
-                ) && (
-                  <tr>
-                    <td colSpan="4" style={{ padding: "30px", textAlign: "center", color: "var(--text-muted)" }}>
-                      No records found in this category.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );

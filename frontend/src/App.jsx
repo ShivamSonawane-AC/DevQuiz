@@ -1,33 +1,25 @@
 
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import StudentDashboard from "./pages/StudentDashboard";
-import Flashcards from "./pages/Flashcards";
-import QuizPage from "./pages/QuizPage";
 import AdminDashboard from "./pages/AdminDashboard";
+import QuizPage from "./pages/QuizPage";
+import Flashcards from "./pages/Flashcards";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 
-// Check login and user role before opening a page
-function ProtectedRoute({ children, allowedRole }) {
+function ProtectedRoute({ children, role }) {
   const token = localStorage.getItem("userToken");
-  const role = localStorage.getItem("userRole");
+  const userRole = localStorage.getItem("userRole");
 
-  if (!token) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!token) return <Navigate to="/login" />;
 
-  if (allowedRole && role !== allowedRole) {
-    return (
-      <Navigate
-        to={role === "admin" ? "/admin" : "/dashboard"}
-        replace
-      />
-    );
+  if (role && role !== userRole) {
+    return <Navigate to={userRole === "admin" ? "/admin" : "/dashboard"} />;
   }
 
   return children;
@@ -35,56 +27,41 @@ function ProtectedRoute({ children, allowedRole }) {
 
 function App() {
   return (
-    <Router>
-      <div style={{ minHeight: "100vh" }}>
-        <Navbar />
+    <BrowserRouter>
+      <Navbar />
 
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/contact" element={<Contact />} />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+        <Route path="/dashboard" element={
+          <ProtectedRoute role="student">
+            <StudentDashboard />
+          </ProtectedRoute>
+        } />
 
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute allowedRole="student">
-                <StudentDashboard />
-              </ProtectedRoute>
-            }
-          />
+        <Route path="/admin" element={
+          <ProtectedRoute role="admin">
+            <AdminDashboard />
+          </ProtectedRoute>
+        } />
 
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute allowedRole="admin">
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
+        <Route path="/quiz/:categoryId" element={
+          <ProtectedRoute role="student">
+            <QuizPage />
+          </ProtectedRoute>
+        } />
 
-          <Route
-            path="/flashcards"
-            element={
-              <ProtectedRoute>
-                <Flashcards />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/quiz/:categoryId"
-            element={
-              <ProtectedRoute allowedRole="student">
-                <QuizPage />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
-      </div>
-    </Router>
+        <Route path="/flashcards" element={
+          <ProtectedRoute>
+            <Flashcards />
+          </ProtectedRoute>
+        } />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

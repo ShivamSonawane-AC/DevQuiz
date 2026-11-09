@@ -7,26 +7,24 @@ function Navbar() {
   const [userRole, setUserRole] = useState(localStorage.getItem("userRole"));
 
   useEffect(() => {
-    const updateNavbar = () => {
+    function updateNavbar() {
       setUserName(localStorage.getItem("userName"));
       setUserRole(localStorage.getItem("userRole"));
-    };
+    }
 
     window.addEventListener("authChanged", updateNavbar);
 
-    return () => {
-      window.removeEventListener("authChanged", updateNavbar);
-    };
+    return () => window.removeEventListener("authChanged", updateNavbar);
   }, []);
 
-  const handleLogout = () => {
+  function logout() {
     localStorage.removeItem("userName");
     localStorage.removeItem("userToken");
     localStorage.removeItem("userRole");
 
     window.dispatchEvent(new Event("authChanged"));
     window.location.href = "/";
-  };
+  }
 
   const navStyle = ({ isActive }) => ({
     color: isActive ? "var(--text-main)" : "var(--text-muted)",
@@ -41,61 +39,32 @@ function Navbar() {
         justifyContent: "space-between",
         alignItems: "center",
         maxWidth: "1400px",
-        margin: "0 auto"
+        margin: "auto"
       }}>
-        <div style={{
-          fontSize: "18px",
-          fontWeight: "700",
-          color: "var(--text-main)"
-        }}>
+        <b style={{ fontSize: "18px", color: "var(--text-main)" }}>
           DevQuiz Platform
-        </div>
+        </b>
 
-        <nav style={{
-          display: "flex",
-          gap: "24px",
-          alignItems: "center",
-          fontSize: "15px"
-        }}>
+        <nav style={{ display: "flex", gap: "24px", alignItems: "center" }}>
           <NavLink to="/" style={navStyle}>Home</NavLink>
           <NavLink to="/about" style={navStyle}>About</NavLink>
           <NavLink to="/contact" style={navStyle}>Contact</NavLink>
 
           {userName && userRole === "student" && (
-            <NavLink to="/dashboard" style={navStyle}>
-              Dashboard
-            </NavLink>
+            <NavLink to="/dashboard" style={navStyle}>Dashboard</NavLink>
           )}
 
           {userName && userRole === "admin" && (
-            <NavLink to="/admin" style={navStyle}>
-              Admin Panel
-            </NavLink>
+            <NavLink to="/admin" style={navStyle}>Admin Panel</NavLink>
           )}
 
           {!userName ? (
             <>
-              <Link to="/login" style={{
-                color: "var(--primary-blue)",
-                textDecoration: "none",
-                marginLeft: "15px",
-                fontWeight: "600"
-              }}>
-                Log In
-              </Link>
-
-              <Link to="/register" className="term-btn-solid" style={{
-                marginLeft: "10px"
-              }}>
-                Sign Up
-              </Link>
+              <Link to="/login">Log In</Link>
+              <Link to="/register" className="term-btn-solid">Sign Up</Link>
             </>
           ) : (
-            <button
-              onClick={handleLogout}
-              className="term-btn-outline"
-              style={{ marginLeft: "15px", padding: "8px 16px" }}
-            >
+            <button onClick={logout} className="term-btn-outline">
               Log Out
             </button>
           )}

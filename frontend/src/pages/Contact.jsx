@@ -8,92 +8,74 @@ function Contact() {
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("");
 
-  const handleSubmit = async (e) => {
+  async function handleSubmit(e) {
     e.preventDefault();
-    setStatus("");
 
     try {
-      await API.post("/auth/contact", {
-        name,
-        email,
-        message
-      });
+      await API.post("/auth/contact", { name, email, message });
 
       setStatus("Message sent successfully!");
       setName("");
       setEmail("");
       setMessage("");
     } catch (error) {
-      setStatus(
-        error.response?.data?.message || "Unable to send message!"
-      );
+      setStatus(error.response?.data?.message || "Unable to send message!");
     }
+  }
+
+  const inputStyle = {
+    width: "100%",
+    boxSizing: "border-box",
+    margin: 0
   };
 
   return (
     <div style={{ maxWidth: "800px", margin: "80px auto", padding: "0 30px" }}>
       <div style={{ textAlign: "center", marginBottom: "35px" }}>
-        <h1 style={{ fontSize: "36px", color: "var(--text-main)" }}>
-          Contact Support
-        </h1>
+        <h1>Contact Us</h1>
+        <p>Have any questions? Send us a message.</p>
 
-        <p style={{ fontSize: "18px", color: "var(--text-muted)" }}>
-          For technical assistance or account inquiries, contact our team.
-        </p>
-
-        <a
-          href="mailto:support@devquiz.com"
-          className="term-btn-solid"
-          style={{ padding: "12px 24px", display: "inline-block" }}
-        >
+        <a href="mailto:support@devquiz.com" className="term-btn-solid">
           Email: support@devquiz.com
         </a>
       </div>
 
       <div className="term-box">
-        <h2 style={{ color: "var(--text-main)" }}>Send us a message</h2>
+        <h2>Send a Message</h2>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
           <input
+            style={inputStyle}
             type="text"
             placeholder="Your Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            style={{ width: "100%", padding: "12px", marginBottom: "15px" }}
           />
 
           <input
+            style={inputStyle}
             type="email"
             placeholder="Your Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            style={{ width: "100%", padding: "12px", marginBottom: "15px" }}
           />
 
           <textarea
+            style={inputStyle}
             placeholder="Write your message..."
             value={message}
             onChange={(e) => setMessage(e.target.value)}
+            rows="4"
             required
-            rows="5"
-            style={{ width: "100%", padding: "12px", marginBottom: "15px" }}
           />
 
-          <button
-            type="submit"
-            className="term-btn-solid"
-            style={{ padding: "12px 24px" }}
-          >
+          <button type="submit" className="term-btn-solid">
             Send Message
           </button>
 
-          {status && (
-            <p style={{ marginTop: "15px", color: "var(--text-main)" }}>
-              {status}
-            </p>
-          )}
+          {status && <p>{status}</p>}
         </form>
       </div>
     </div>
